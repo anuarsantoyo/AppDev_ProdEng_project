@@ -3,3 +3,4 @@
 __pycache__
 price_model.joblib
 .env
+notebooks/chroma_db/
