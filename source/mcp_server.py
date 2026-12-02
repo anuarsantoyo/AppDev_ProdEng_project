@@ -1,6 +1,5 @@
 from pathlib import Path
-
-import functions
+from source.functions import search_knowledge
 import joblib
 import pandas as pd
 from mcp.server import MCPServer
@@ -34,7 +33,7 @@ def search_knowledge(search: str) -> str:
         the answer.
     """
 
-    answere = functions.search_knowledge(search)
+    answere = search_knowledge(search)
     return {"answere": answere}
 
 

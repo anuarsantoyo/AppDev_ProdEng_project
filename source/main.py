@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
-import agent
+from source.agent import start_agent_get_result
 
 # http-server deklarieren
 app = FastAPI()
@@ -15,8 +15,8 @@ class AnyQuestion(BaseModel):
   message:str
 
 @app.post("/v1/chat/")
-def question(msg:AnyQuestion):
-  result = agent.start_agent_get_result(msg)
+async def question(msg:AnyQuestion):
+  result = await start_agent_get_result(msg.message)
   return {"message des servers": result}
 
 

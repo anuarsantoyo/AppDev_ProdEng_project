@@ -47,7 +47,6 @@ def search_knowledge(question) -> any:
     return results["documents"][0]
     
 
-print(search_knowledge("What is the tax to pay?"))
 
 
 

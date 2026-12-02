@@ -25,7 +25,7 @@ async def start_agent_get_result(request: str) -> str:
         },
         {"role": "user", "content": request},
     ]
-
+    return request
     async with AsyncOpenAI(
         base_url="https://openrouter.ai/api/v1",
         api_key=os.environ["OPENAI_API_KEY"],
