@@ -5,12 +5,12 @@ from dotenv import load_dotenv
 from pathlib import Path
 # import os
 
-def search_knowledge(question) -> any:
+def run_search_knowledge(question) -> any:
 
     MODEL_EMBEDDINGS = "google/gemini-embedding-001"
 
     # Root bestimmen, check ob chroma embeddings existieren
-    ROOT = Path.cwd().parent
+    ROOT = Path.cwd()
     db_path = ROOT / "notebooks" / "chroma_db"
 
     if not db_path.exists() or not db_path.is_dir():

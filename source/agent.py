@@ -10,6 +10,7 @@ load_dotenv()
 
 MCP_URL = "http://127.0.0.1:8001/mcp"
 MAX_ROUNDS = 5
+MODEL = "gemini-2.5-flash-lite" # LLM MODEL
 
 
 async def start_agent_get_result(request: str) -> str:
@@ -17,15 +18,15 @@ async def start_agent_get_result(request: str) -> str:
         {
             "role": "system",
             "content": (
-                "Nutze das Preis-Tool für Preisschätzungen. "
+                "Nutze das Preis-Tool (predict_price) für Preisschätzungen. "
                 "Fehlen Pflichtangaben, frage gesammelt nach und rate keine Werte. "
-                "Nutze das Such-Tool für Fragen zu den Dokumenten "
+                "Nutze das Such-Tool (seach_knowlegde) für Fragen zu den Dokumenten "
                 "und nenne die Quellen aus den Treffern."
             ),
         },
         {"role": "user", "content": request},
     ]
-    return request
+
     async with AsyncOpenAI(
         base_url="https://openrouter.ai/api/v1",
         api_key=os.environ["OPENAI_API_KEY"],
@@ -36,14 +37,20 @@ async def start_agent_get_result(request: str) -> str:
 
             # Toolnamen und Pflichtfelder kommen vom MCP-Server.
             available_tools = (await mcp.list_tools()).tools
+
             allowed_names = {tool.name for tool in available_tools}
+
+            # anmerkung: es muss tool.input_schema lauten, nicht tool.inputSchema obwohl
+            # der json-string das eindeutig so ausgibt. Es liegt wohl an pydantic welches camelCase
+            # offenbar in camel_case umwandelt. Klingt komisch, is aber so. (Peace Peter Lustig)
+            
             tools = [
                 {
                     "type": "function",
                     "function": {
                         "name": tool.name,
                         "description": tool.description or "",
-                        "parameters": tool.inputSchema,
+                        "parameters": tool.input_schema,
                     },
                 }
                 for tool in available_tools

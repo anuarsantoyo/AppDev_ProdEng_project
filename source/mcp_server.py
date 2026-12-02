@@ -1,5 +1,5 @@
 from pathlib import Path
-from source.functions import search_knowledge
+from source.functions import run_search_knowledge
 import joblib
 import pandas as pd
 from mcp.server import MCPServer
@@ -33,8 +33,10 @@ def search_knowledge(search: str) -> str:
         the answer.
     """
 
-    answere = search_knowledge(search)
-    return {"answere": answere}
+    answer = run_search_knowledge(search)
+    if isinstance(answer, list):
+        return "\n\n".join(str(item) for item in answer)
+    return answer
 
 
 @mcp.tool()
