@@ -1,9 +1,11 @@
+from pathlib import Path
 
 import chromadb
-from openai import OpenAI
 from dotenv import load_dotenv
-from pathlib import Path
+from openai import OpenAI
+
 # import os
+
 
 def run_search_knowledge(question) -> any:
 
@@ -19,34 +21,25 @@ def run_search_knowledge(question) -> any:
     # Load ChromaDB - with doc-embeddings
     chroma = chromadb.PersistentClient(db_path)
 
-    collection = chroma.get_collection(
-        name="pdf_documents"
-    )
+    collection = chroma.get_collection(name="pdf_documents")
 
     # check - is collection not empty
     if collection.count() == 0:
         raise ValueError(f"Die ChromaDB-Collection '{collection.name}' ist leer.")
 
     # credentials - embedding api
-    load_dotenv(ROOT / ".env") # api_key load (openrouter key via openai-key-default)
+    load_dotenv(ROOT / ".env")  # api_key load (openrouter key via openai-key-default)
     BASE_URL = "https://openrouter.ai/api/v1"
     client = OpenAI(base_url=BASE_URL)
 
     # Convert question into embedding
-    question_embedding = client.embeddings.create(
-        model=MODEL_EMBEDDINGS,
-        input=question
-        ).data[0].embedding
-
-        # Search ChromaDB
-    results = collection.query(
-        query_embeddings=[question_embedding],
-        n_results=3
+    question_embedding = (
+        client.embeddings.create(model=MODEL_EMBEDDINGS, input=question)
+        .data[0]
+        .embedding
     )
 
+    # Search ChromaDB
+    results = collection.query(query_embeddings=[question_embedding], n_results=3)
+
     return results["documents"][0]
-    
-
-
-
-
