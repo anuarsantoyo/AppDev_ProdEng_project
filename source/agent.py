@@ -10,7 +10,7 @@ load_dotenv()
 
 MCP_URL = "http://127.0.0.1:8001/mcp"
 MAX_ROUNDS = 5
-MODEL = "gemini-2.5-flash-lite" # LLM MODEL
+MODEL = "gemini-3.1-flash-lite" # LLM MODEL
 
 
 async def start_agent_get_result(request: str) -> str:
@@ -20,7 +20,7 @@ async def start_agent_get_result(request: str) -> str:
             "content": (
                 "Nutze das Preis-Tool (predict_price) für Preisschätzungen. "
                 "Fehlen Pflichtangaben, frage gesammelt nach und rate keine Werte. "
-                "Nutze das Such-Tool (seach_knowlegde) für Fragen zu den Dokumenten "
+                "Nutze das Such-Tool (search_knowlegde) für Fragen zu den Dokumenten "
                 "und nenne die Quellen aus den Treffern."
             ),
         },
@@ -94,7 +94,7 @@ async def start_agent_get_result(request: str) -> str:
                     if name in allowed_names and isinstance(arguments, dict):
                         result = await mcp.call_tool(name, arguments=arguments)
                         content = result.model_dump_json(
-                            include={"content", "structuredContent", "isError"}
+                            include={"content", "structuredContent", "is_error"}
                         )
                     else:
                         content = "Unbekanntes Tool oder ungültige Argumente."
