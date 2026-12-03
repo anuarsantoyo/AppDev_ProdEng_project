@@ -1,169 +1,100 @@
 # House Hunt Agent
 
-Der House Hunt Agent soll Hauskäufer dabei unterstützen, den Angebotspreis einer Immobilie einzuordnen und Fragen rund um Wohneigentum anhand von Dokumenten zu beantworten.
+Der House Hunt Agent schätzt den Verkaufspreis einer Immobilie anhand ihrer Merkmale und beantwortet Fragen rund um Wohneigentum anhand ausgewählter Dokumente. Die Anwendung entstand als Teamprojekt. Beide Funktionen sind über einen Streamlit-Chat erreichbar.
 
-Das Projekt wird schrittweise entwickelt. Dieser README beschreibt den **tatsächlich vorhandenen Implementierungsstand**. Geplante Funktionen werden ausdrücklich als nächste Schritte gekennzeichnet.
+## Demo
 
-## Projektstatus
-
-| Bereich | Aktueller Stand |
-|---|---|
-| ML-Modell | Trainingsansatz in `notebook_01_ml.ipynb` implementiert; Pipeline wird als `price_model.joblib` gespeichert |
-| RAG | Prototyp in `notebook_02_RAG.ipynb`; noch in Arbeit |
-| ChromaDB | Persistente ChromaDB-Collection wird im RAG-Prototyp erstellt und für die Ähnlichkeitssuche verwendet. |
-| Embeddings | Aktuell über OpenRouter mit `google/gemini-embedding-001` |
-| LLM-Antwort | Kontextbasierte Antwort über `google/gemini-2.5-flash` |
-| FastAPI | Minimale Anwendung in `source/main.py` mit einem Hello-World-Endpunkt |
-| MCP-Server, Agent-Loop, Authentifizierung und Credits | Noch nicht implementiert |
-
-## Projektstruktur
-
-Die bisher bekannten Dateien und Verzeichnisse sind:
+**Hauspreis schätzen.** Die folgende Anfrage verwendet die 13 Eingabefelder der trainierten Pipeline. Flächen sind in square feet angegeben.
 
 ```text
-AppDev_ProdEng_project/
-├── data/
-│   ├── app.db
-│   └── rag_docs/
-│       ├── irs_pub_523.pdf
-│       ├── irs_pub_530.pdf
-│       └── irs_pub_936.pdf
-│
-├── docs/
-│   ├── ROADMAP.md
-│   ├── STUDENT_INSTRUCTIONS_DE.md
-│   └── STUDENT_INSTRUCTIONS.md
-│
-├── notebooks/
-│   ├── notebook_01_ml.ipynb
-│   └── notebook_02_RAG.ipynb
-│
-├── source/
-│   └── main.py
-│
-├── .env
-├── .env.example
-├── .gitignore
-└── requirements.txt
+Bitte schätze den Verkaufspreis in US-Dollar.
+GrLivArea=2000, LotArea=8000, YearBuilt=2005, TotalBsmtSF=1000,
+FullBath=2, HalfBath=1, BedroomAbvGr=3, GarageCars=2, Fireplaces=1,
+OverallQual=7, Neighborhood=CollgCr, HouseStyle=2Story, CentralAir=Y
 ```
 
-## Schnellstart
+Das lokal getestete Preis-Tool lieferte für diesen Datensatz rund **234.063 US-Dollar**. Das ist eine einzelne Modellschätzung. Eine systematische Auswertung auf separaten Testdaten steht noch aus.
 
-**Windows (PowerShell):**
+**In Dokumenten suchen.** Frage im Chat „Worum geht es in IRS Publication 523?“. Die Dokumentsuche ruft passende Abschnitte aus dem lokalen PDF-Bestand ab. Der Agent nutzt die Treffer als Kontext für seine Antwort.
+
+## Architektur
+
+```mermaid
+flowchart LR
+    UI[Streamlit-Chat] --> API[FastAPI]
+    API --> Agent[Agent-Loop]
+    Agent <--> LLM[Chatmodell über OpenRouter]
+    Agent --> MCP[MCP-Server]
+    MCP --> Price[predict_price]
+    MCP --> Search[search_knowledge]
+    Price --> Model[scikit-learn-Pipeline]
+    Search --> Index[ChromaDB]
+```
+
+| Baustein | Aufgabe |
+| --- | --- |
+| [Streamlit-Client](source/streamlit_client.py) | Nimmt Fragen entgegen und zeigt die Antworten im Chat an. |
+| [FastAPI](source/main.py) | Validiert das Feld `message` mit Pydantic und leitet `POST /v1/chat/` an den Agenten weiter. |
+| [Agent-Loop](source/agent.py) | Übergibt dem Chatmodell die verfügbaren Tools, ruft die angeforderten Tools auf und verarbeitet deren Ergebnisse in höchstens fünf Runden. |
+| [MCP-Server](source/mcp_server.py) | Stellt `predict_price` und `search_knowledge` als Tools bereit. |
+| [ML-Notebook](notebooks/notebook_01_ml.ipynb) | Liest die Tabelle `houses` aus der SQLite-Datenbank und trainiert eine scikit-learn-Pipeline aus Vorverarbeitung und linearer Regression auf `SalePrice`. |
+| [RAG-Notebook](notebooks/notebook_02_RAG.ipynb) und [Dokumentsuche](source/functions.py) | Das Notebook extrahiert PDF-Text mit pypdf, teilt ihn in Abschnitte und indexiert die Embeddings in ChromaDB. Die Suche bildet zur Laufzeit ein Embedding der Frage und holt bis zu drei passende Textstellen. |
+
+## Lokaler Schnellstart
+
+Die Anleitung bezieht sich auf den Branch `develop`. Verwende Python 3.13 und führe die Terminalbefehle im Projektordner aus. Für Chat und Embeddings benötigst du einen OpenRouter-API-Schlüssel mit Zugriff auf die im Projekt verwendeten Modelle.
+
+### 1. Python-Umgebung einrichten
+
+**macOS oder Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+**Windows mit PowerShell**
+
 ```powershell
 python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-**macOS / Linux:**
+Lege beim ersten Start aus [`.env.example`](.env.example) eine lokale Datei `.env` im Projektordner an. Trage dort deinen OpenRouter-Schlüssel als `OPENAI_API_KEY` ein. Die Datei `.env` ist für die lokale Nutzung vorgesehen und wird von Git ignoriert.
+
+### 2. Modell und Dokumentindex vorbereiten
+
+Wähle in VS Code für beide Notebooks den Python-Kernel aus `.venv`. Als Arbeitsordner des Notebook-Kernels muss `notebooks` eingestellt sein, damit die relativen Pfade auf den Projektordner zeigen. Mit `Path.cwd()` kannst du den Arbeitsordner in einer Notebook-Zelle prüfen.
+
+1. Führe im [ML-Notebook](notebooks/notebook_01_ml.ipynb) die Zellen bis einschließlich **Joblib** aus. Die Daten kommen aus `data/app.db`. Die trainierte Pipeline wird als `data/price_model.joblib` gespeichert.
+2. Führe im [RAG-Notebook](notebooks/notebook_02_RAG.ipynb) die Zellen bis einschließlich der PDF-Indexierung aus. Die PDFs liegen in `data/rag_docs`. Der Schritt erstellt die ChromaDB-Sammlung `pdf_documents` unter `notebooks/chroma_db`.
+
+Modell und Index werden lokal erzeugt. Wenn sie bereits vorhanden sind, kannst du sie für den Start weiterverwenden.
+
+### 3. Anwendung starten
+
+Öffne drei Terminals im Projektordner und aktiviere die virtuelle Umgebung in jedem Terminal. Starte die Prozesse in der folgenden Reihenfolge.
+
+**Terminal 1 · MCP-Server**
+
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
+python -m uvicorn source.mcp_server:app --port 8001
 ```
 
-### Umgebungsvariablen
+**Terminal 2 · FastAPI**
 
-Das RAG-Notebook lädt die `.env`-Datei aus dem Projekt-Root:
-
-```python
-load_dotenv(ROOT / ".env")
+```bash
+python -m uvicorn source.main:app --port 8000
 ```
 
-Der OpenAI-kompatible Client verwendet OpenRouter als `base_url`. Für die Nutzung der Embedding- und Chat-Modelle wird ein gültiger OpenRouter-API-Key benötigt.
+**Terminal 3 · Streamlit**
 
-Eine Vorlage für die benötigten Umgebungsvariablen befindet sich in `.env.example`. Kopiere diese Datei nach `.env` und trage dort deinen persönlichen API-Key ein.
-
-Die `.env`-Datei enthält vertrauliche Zugangsdaten und darf nicht ins Repository committed werden.
-
-## 1. ML-Modell – Notebook `notebook_01_ml.ipynb`
-
-Das erste Notebook lädt die Hausdaten aus einer SQLite-Datenbank, untersucht den Datensatz, erstellt eine scikit-learn-Pipeline, trainiert eine lineare Regression und speichert die trainierte Pipeline mit joblib.
-
-### Datenquelle
-
-- Datenbank: `data/app.db`
-- Tabelle: `houses`
-- Laden der Daten mit pandas und `pd.read_sql`
-- Zielvariable: `SalePrice`
-
-Der Datenbankpfad wird im Notebook relativ zum aktuellen Arbeitsverzeichnis bestimmt:
-
-```python
-db_path = Path.cwd().parent / "data" / "app.db"
+```bash
+python -m streamlit run source/streamlit_client.py
 ```
 
-Nach dem Laden werden unter anderem Spalten, Datentypen und fehlende Werte untersucht.
+Der [Streamlit-Chat](http://127.0.0.1:8501) ist die Oberfläche für die Demo. Unter [FastAPI /docs](http://127.0.0.1:8000/docs) kannst du `POST /v1/chat/` auch direkt testen. Der Agent erreicht den lokalen MCP-Server unter `http://127.0.0.1:8001/mcp`.
 
-Das Notebook muss aktuell aus dem Verzeichnis `notebooks/` gestartet werden, damit der relative Datenbankpfad korrekt aufgelöst wird.
-
-### Vorverarbeitung und Training
-
-Im Notebook werden folgende scikit-learn-Bausteine verwendet:
-
-- `Pipeline`
-- `ColumnTransformer`
-- `SimpleImputer`
-- `OneHotEncoder` !!! Hier aktuell OrdinalEncoder
-- `StandardScaler`
-- `LinearRegression`
-
-Die kategoriale Teil-Pipeline ersetzt fehlende Werte durch den häufigsten Wert der jeweiligen Spalte und kodiert die Kategorien anschließend mithilfe des OneHotEncoder. Unbekannte Kategorien werden entsprechend der Einstellung handle_unknown behandelt.
-
-Anschließend werden die Verarbeitungsschritte und das Regressionsmodell in einer Pipeline kombiniert. Die Pipeline wird mit den Hausmerkmalen als Eingabe (`X`) und `SalePrice` als Zielwert (`y`) trainiert.
-
-### Gespeichertes Modell
-
-Die trainierte Pipeline wird neben der SQLite-Datenbank gespeichert:
-
-```text
-data/price_model.joblib
-```
-
-Im Notebook wird dafür folgender Dateiname verwendet:
-
-```python
-model_path = db_path.parent / "price_model.joblib"
-joblib.dump(pipe, model_path)
-```
-
-**Aktueller Umfang:** Das Notebook trainiert und speichert die Pipeline. Eine separate, produktiv nutzbare `predict_price()`-Schnittstelle, eine dokumentierte Vorhersageauswertung und die Einbindung in einen Agenten sind noch nicht umgesetzt.
-
-
-## 2. RAG – Notebook `notebook_02_RAG.ipynb` (in Arbeit)
-
-Die Implementierung der Retrieval-Augmented-Generation (RAG) befindet sich derzeit in Entwicklung.
-
-Weitere Informationen zur Funktionsweise und den verwendeten Technologien werden ergänzt, sobald die Implementierung abgeschlossen ist.
-
-## 3. FastAPI – `source/main.py`
-
-Das Projekt enthält bereits eine minimale FastAPI-Anwendung.
-
-Aktuell stellt sie einen GET-Endpunkt unter `/` bereit,
-der eine einfache JSON-Nachricht zurückgibt:
-
-```python
-@app.get("/")
-def read_root():
-    return {"message": "Hello World"}
-```
-
-## Verwendete Technologien
-
-| Bereich | Technologie |
-|---|---|
-| Programmiersprache | Python |
-| Datenverarbeitung | pandas |
-| Datenbank | SQLite |
-| Machine Learning | scikit-learn |
-| Modellpersistierung | joblib |
-| PDF-Text-Extraktion | pypdf |
-| Embedding- und Chat-API | OpenRouter (OpenAI-kompatible API) |
-| Embedding-Modell | `google/gemini-embedding-001` |
-| Chat-Modell | `google/gemini-2.5-flash` |
-| Vektor-Datenbank | ChromaDB |
-| API-Grundgerüst | FastAPI |
+Wenn der MCP-Server nach einem Pull bereits läuft, starte ihn neu, damit er den aktualisierten Python-Code lädt. Falls `predict_price` die Modelldatei nicht findet, prüfe, ob das ML-Notebook die Pipeline im Projektordner unter `data/price_model.joblib` gespeichert hat.
