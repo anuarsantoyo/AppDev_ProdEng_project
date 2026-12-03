@@ -119,7 +119,7 @@ def register_user(user_id: str, password: str) -> tuple[bool, str]:
     try:
         with get_connection() as connection:
             connection.execute(
-                "INSERT INTO users (username, password_hash, credits) VALUES (?, ?, ?)",
+                "INSERT INTO users (username, password_hash, credits, created_at) VALUES (?, ?, ?, ?)",
                 (user_id, key_hash, credits),
             )
         return True, "Konto erstellt. Du kannst dich jetzt anmelden."
