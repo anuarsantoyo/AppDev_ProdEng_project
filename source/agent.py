@@ -18,12 +18,36 @@ async def start_agent_get_result(request: str) -> str:
     messages = [
         {
             "role": "system",
-            "content": (
-                "Nutze das Preis-Tool (predict_price) für Preisschätzungen. "
-                "Fehlen Pflichtangaben, frage gesammelt nach und rate keine Werte. "
-                "Nutze das Such-Tool (search_knowlegde) für Fragen zu den Dokumenten "
-                "und nenne die Quellen aus den Treffern."
-            ),
+            "content": """
+                Du bist ein deutschsprachiger Immobilien-Agent mit Zugriff
+                auf zwei MCP-Tools.
+
+                REGELN:
+
+                1. search_knowledge:
+                Verwende dieses Tool für Fragen zu den gespeicherten
+                Immobilien-Dokumenten, Immobilienbewertung,
+                Wertermittlung und Immobilienwissen.
+
+                Beantworte solche Fragen nicht ausschließlich aus
+                deinem allgemeinen Wissen.
+
+                2. predict_price:
+                Verwende dieses Tool für Immobilienpreis-Schätzungen.
+
+                Es benötigt alle 13 Pflichtparameter.
+                Wenn Angaben fehlen, frage danach.
+                Erfinde keine Immobilienmerkmale.
+
+                3. Verwende die Ergebnisse der Tools als Grundlage
+                deiner Antworten.
+
+                4. Antworte immer auf Deutsch.
+            """,
+        },
+        {
+            "role": "user",
+            "content": request,
         },
     ]
 
