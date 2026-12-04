@@ -21,7 +21,7 @@ Das lokal getestete Preis-Tool lieferte für diesen Datensatz rund **234.063 US-
 
 ```mermaid
 flowchart LR
-    UI[Streamlit-Chat] --> API[FastAPI]
+    UI[Streamlit mit Anmeldung] --> API[FastAPI]
     API --> Agent[Agent-Loop]
     Agent <--> LLM[Chatmodell über OpenRouter]
     Agent --> MCP[MCP-Server]
@@ -33,8 +33,8 @@ flowchart LR
 
 | Baustein | Aufgabe |
 | --- | --- |
-| [Streamlit-Client](source/streamlit_client.py) | Nimmt Fragen entgegen und zeigt die Antworten im Chat an. |
-| [FastAPI](source/main.py) | Validiert das Feld `message` mit Pydantic und leitet `POST /v1/chat/` an den Agenten weiter. |
+| [Streamlit-Oberfläche](frontend/app.py) | Bietet Registrierung, Anmeldung, Chat und die Verwaltung des Credit-Guthabens. |
+| [FastAPI](source/main.py) | Bietet Endpunkte für Registrierung, Anmeldung und Credits. Validiert das Feld `message` mit Pydantic und leitet `POST /v1/chat/` an den Agenten weiter. |
 | [Agent-Loop](source/agent.py) | Übergibt dem Chatmodell die verfügbaren Tools, ruft die angeforderten Tools auf und verarbeitet deren Ergebnisse in höchstens fünf Runden. |
 | [MCP-Server](source/mcp_server.py) | Stellt `predict_price` und `search_knowledge` als Tools bereit. |
 | [ML-Notebook](notebooks/notebook_01_ml.ipynb) | Liest die Tabelle `houses` aus der SQLite-Datenbank und trainiert eine scikit-learn-Pipeline aus Vorverarbeitung und linearer Regression auf `SalePrice`. |
@@ -92,9 +92,24 @@ python -m uvicorn source.main:app --port 8000
 **Terminal 3 · Streamlit**
 
 ```bash
-python -m streamlit run source/streamlit_client.py
+python -m streamlit run frontend/app.py
 ```
 
-Der [Streamlit-Chat](http://127.0.0.1:8501) ist die Oberfläche für die Demo. Unter [FastAPI /docs](http://127.0.0.1:8000/docs) kannst du `POST /v1/chat/` auch direkt testen. Der Agent erreicht den lokalen MCP-Server unter `http://127.0.0.1:8001/mcp`.
+Der [Streamlit-Chat](http://127.0.0.1:8501) ist die Oberfläche für die Demo. Registriere dich zuerst und melde dich anschließend an. Unter [FastAPI /docs](http://127.0.0.1:8000/docs) kannst du `POST /v1/chat/` auch direkt testen. Der Agent erreicht den lokalen MCP-Server unter `http://127.0.0.1:8001/mcp`.
 
 Wenn der MCP-Server nach einem Pull bereits läuft, starte ihn neu, damit er den aktualisierten Python-Code lädt. Falls `predict_price` die Modelldatei nicht findet, prüfe, ob das ML-Notebook die Pipeline im Projektordner unter `data/price_model.joblib` gespeichert hat.
+
+## API und lokale Daten
+
+| Methode und Pfad | Funktion |
+| --- | --- |
+| `GET /v1/health` | Prüft, ob die API erreichbar ist. |
+| `POST /v1/auth/signup` | Legt ein Konto an. |
+| `POST /v1/auth/signin` | Prüft die Anmeldedaten. |
+| `POST /v1/chat/` | Übergibt `message` an den Agenten. |
+| `GET /v1/credits/usage` | Ruft das verfügbare Guthaben eines Kontos ab. |
+| `POST /v1/credits/topup` | Schreibt dem Konto Credits gut. |
+
+Die Credit-Funktionen verwalten Guthaben und Aufladungen. Eine Abrechnung von Chat- und Tool-Aufrufen ist noch offen.
+
+FastAPI und das ML-Notebook nutzen dieselbe SQLite-Datei unter `data/app.db`. Sie enthält die Tabelle `houses` für das Modelltraining. FastAPI speichert darin auch Konten, Guthaben und Nutzungsprotokolle. Verwende für eine öffentliche Demo eine Datenbank mit Trainingsdaten und leeren Konto- und Nutzungstabellen.

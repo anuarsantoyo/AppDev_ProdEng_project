@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 import os
-from dbm import sqlite3
+import sqlite3
 
 from config import PBKDF2_ITERATIONS
 from source.utils.database_utils import get_connection
